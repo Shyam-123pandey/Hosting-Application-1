@@ -10,6 +10,8 @@ This is a modern **Git-based Hosting Platform** that allows users to deploy thei
 - **Reverse Proxy**: Routes subdomains to S3-hosted builds
 - **Infrastructure**: AWS ECS, S3, PostgreSQL, Kafka, ClickHouse
 
+"I use AWS ECR to store Docker images of my build environment. Whenever a user triggers deployment, my Express API launches an ECS Fargate task. ECS pulls the image from ECR and runs a temporary container that clones the GitHub repository, installs dependencies, and builds the application. Once the build succeeds, the container uploads the generated static files to S3. Finally, my reverse proxy serves those files through the project's subdomain."
+
 ---
 
 ## Architecture
@@ -39,6 +41,65 @@ This is a modern **Git-based Hosting Platform** that allows users to deploy thei
     ↓
 11. Reverse proxy routes subdomain to S3 hosted files
 ```
+
+```
+              USER
+                |
+                v
+       Next.js Frontend
+       (Dashboard / UI)
+                |
+                | POST /project
+                v
+        Express API Server
+                |
+                v
+          PostgreSQL
+       (Project metadata)
+                |
+                | POST /deploy
+                v
+        Express API Server
+                |
+                | Launch ECS Task
+                v
+       +-------------------+
+       |       ECS         |
+       |   (Fargate)       |
+       |                   |
+       | Pull Docker Image |
+       |       from        |
+       |       ECR         |
+       +-------------------+
+                |
+                v
+       +-------------------+
+       |   Build Container |
+       |                   |
+       | 1. Clone GitHub   |
+       | 2. npm install    |
+       | 3. npm run build  |
+       +-------------------+
+           |           |
+           |           |
+           v           v
+          S3          Kafka
+      (Build files)   (Logs)
+           |           |
+           v           v
+      Reverse Proxy  API Server
+           |           |
+           v           v
+       Live Website  ClickHouse
+                       |
+                       v
+                 Socket.io
+                       |
+                       v
+                  Frontend
+                (Live Logs)
+```
+
 
 ### Key Components
 
